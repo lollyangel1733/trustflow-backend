@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>MetaMask 签名工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            font-size: 14px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f0f0f0;
+            border-radius: 4px;
+            word-break: break-all;
+        }
+        .signature {
+            color: #2196F3;
+            font-weight: bold;
+        }
+        .error {
+            color: #f44336;
+        }
+    </style>
+</head>
+<body>
+    <h1>MetaMask 签名工具</h1>
+    <p>用于 TrustFlow 后端认证的 nonce 签名</p>
+    
+    <!-- MetaMask 状态检查 -->
+    <div id="metamaskStatus" class="result" style="display: block; margin-bottom: 20px;">
+        <div id="statusContent">检查 MetaMask 状态...</div>
+    </div>
+    
+    <div class="form-group">
+        <label for="walletAddress">钱包地址 (Wallet Address):</label>
+        <input type="text" id="walletAddress" placeholder="0x373f714b2fad387c1aac6f2ee4ed8ba9770fc703" />
+    </div>
+    
+    <div class="form-group">
+        <label for="nonce">Nonce:</label>
+        <input type="text" id="nonce" placeholder="从后端获取的 nonce" />
+    </div>
+    
+    <button id="connectBtn" style="background-color: #2196F3; margin-bottom: 10px;">1. 连接 MetaMask</button>
+    <button id="signBtn" disabled>2. Sign Message</button>
+    
+    <div id="result" class="result" style="display: none;"></div>
+    
+    <script>
+        // 检查 MetaMask 状态
+        function checkMetaMaskStatus() {
+            const statusDiv = document.getElementById("statusContent");
+            
+            if (typeof window.ethereum === "undefined") {
+                statusDiv.innerHTML = '<span class="error">❌ MetaMask 未安装或未启用</span><br><small>请安装 <a href="https://metamask.io/download/" target="_blank">MetaMask 浏览器扩展</a></small>';
+                return false;
+            }
+            
+            statusDiv.innerHTML = '<span style="color: green;">✅ MetaMask 已检测到</span>';
+            return true;
+        }
+        
+        // 页面加载时检查
+        window.addEventListener("load", () => {
+            checkMetaMaskStatus();
+        });
+        
+        // 连接 MetaMask 按钮
+        document.getElementById("connectBtn").onclick = async () => {
+            if (!checkMetaMaskStatus()) {
+                return;
+            }
+            
+            const statusDiv = document.getElementById("statusContent");
+            const connectBtn = document.getElementById("connectBtn");
+            const signBtn = document.getElementById("signBtn");
+            
+            try {
+                connectBtn.disabled = true;
+                connectBtn.textContent = "连接中...";
+                statusDiv.innerHTML = "⏳ 等待 MetaMask 连接...";
+                
+                const accounts = await ethereum.request({ method: "eth_requestAccounts" });
+                const connectedAddress = accounts[0];
+                
+                statusDiv.innerHTML = `<span style="color: green;">✅ 已连接钱包: ${connectedAddress}</span>`;
+                connectBtn.textContent = "✅ 已连接";
+                signBtn.disabled = false;
+                
+                // 自动填充钱包地址
+                document.getElementById("walletAddress").value = connectedAddress;
+                
+            } catch (err) {
+                console.error("连接失败:", err);
+                statusDiv.innerHTML = `<span class="error">❌ 连接失败: ${err.message}</span>`;
+                connectBtn.disabled = false;
+                connectBtn.textContent = "1. 连接 MetaMask";
+            }
+        };
+        
+        // 签名按钮
+        document.getElementById("signBtn").onclick = async () => {
+            console.log("=== 开始签名流程 ===");
+            
+            const walletAddress = document.getElementById("walletAddress").value.trim();
+            const nonce = document.getElementById("nonce").value.trim();
+            const resultDiv = document.getElementById("result");
+            
+            console.log("输入的钱包地址:", walletAddress);
+            console.log("输入的 nonce:", nonce);
+            
+            // 验证输入
+            if (!walletAddress || !walletAddress.startsWith("0x")) {
+                resultDiv.style.display = "block";
+                resultDiv.innerHTML = '<span class="error">❌ 请输入有效的钱包地址（0x开头）</span>';
+                console.error("钱包地址验证失败");
+                return;
+            }
+            
+            if (!nonce) {
+                resultDiv.style.display = "block";
+                resultDiv.innerHTML = '<span class="error">❌ 请输入 nonce</span>';
+                console.error("nonce 验证失败");
+                return;
+            }
+            
+            // 检查 MetaMask
+            if (typeof window.ethereum === "undefined") {
+                resultDiv.style.display = "block";
+                resultDiv.innerHTML = '<span class="error">❌ 请安装 MetaMask 浏览器扩展</span>';
+                console.error("MetaMask 未检测到");
+                return;
+            }
+            
+            console.log("MetaMask 已检测到");
+            
+            // 禁用按钮
+            const btn = document.getElementById("signBtn");
+            btn.disabled = true;
+            btn.textContent = "签名中...";
+            resultDiv.style.display = "block";
+            resultDiv.innerHTML = "⏳ 等待 MetaMask 确认...";
+            
+            try {
+                // 检查是否已连接钱包
+                let accounts;
+                try {
+                    console.log("检查已连接的账户...");
+                    accounts = await ethereum.request({ method: "eth_accounts" });
+                    console.log("已连接的账户:", accounts);
+                } catch (e) {
+                    console.log("eth_accounts 失败，尝试 eth_requestAccounts:", e);
+                }
+                
+                // 如果没有已连接的账户，请求连接
+                if (!accounts || accounts.length === 0) {
+                    console.log("请求连接钱包...");
+                    accounts = await ethereum.request({ method: "eth_requestAccounts" });
+                    console.log("连接后的账户:", accounts);
+                }
+                
+                const connectedAddress = accounts[0];
+                console.log("已连接的钱包地址:", connectedAddress);
+                
+                // 验证连接的钱包地址是否匹配
+                if (connectedAddress.toLowerCase() !== walletAddress.toLowerCase()) {
+                    resultDiv.innerHTML = `<span class="error">❌ 连接的钱包地址 (${connectedAddress}) 与输入的不匹配<br>请先点击"连接 MetaMask"按钮，或输入正确的钱包地址</span>`;
+                    btn.disabled = false;
+                    btn.textContent = "2. Sign Message";
+                    console.error("钱包地址不匹配");
+                    return;
+                }
+                
+                console.log("钱包地址验证通过，准备签名...");
+                console.log("签名参数:", { nonce, walletAddress });
+                
+                // 调用签名
+                console.log("发送 personal_sign 请求到 MetaMask...");
+                resultDiv.innerHTML = "⏳ MetaMask 应该会弹出签名窗口，请确认...";
+                
+                const signature = await ethereum.request({
+                    method: "personal_sign",
+                    params: [nonce, walletAddress]
+                });
+                
+                console.log("签名成功，结果:", signature);
+                
+                // 显示结果
+                resultDiv.innerHTML = `
+                    <h3>✅ 签名成功！</h3>
+                    <p><strong>Signature:</strong></p>
+                    <p class="signature">${signature}</p>
+                    <p><small>请复制上面的签名用于登录</small></p>
+                `;
+                
+                // 复制到剪贴板
+                navigator.clipboard.writeText(signature).then(() => {
+                    resultDiv.innerHTML += '<p style="color: green;"><small>✅ 已自动复制到剪贴板</small></p>';
+                }).catch(() => {
+                    // 忽略复制失败
+                });
+                
+                // 在控制台也输出
+                console.log("=== Signature ===");
+                console.log("Nonce:", nonce);
+                console.log("Wallet:", walletAddress);
+                console.log("Signature:", signature);
+                console.log("================");
+                
+            } catch (err) {
+                console.error("=== 签名错误 ===");
+                console.error("错误对象:", err);
+                console.error("错误代码:", err.code);
+                console.error("错误消息:", err.message);
+                console.error("完整错误:", JSON.stringify(err, null, 2));
+                
+                let errorMsg = err.message || "未知错误";
+                
+                // 处理常见的 MetaMask 错误
+                if (err.code === 4001) {
+                    errorMsg = "用户拒绝了签名请求";
+                } else if (err.code === -32602) {
+                    errorMsg = "无效的参数";
+                } else if (err.code === -32603) {
+                    errorMsg = "内部错误";
+                } else if (err.code === -32002) {
+                    errorMsg = "请求已在进行中，请等待 MetaMask 响应";
+                }
+                
+                resultDiv.innerHTML = `<span class="error">❌ 签名失败: ${errorMsg}<br><small>错误代码: ${err.code || 'N/A'}</small><br><small>请查看浏览器控制台（F12）获取更多信息</small></span>`;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "2. Sign Message";
+                console.log("=== 签名流程结束 ===");
+            }
+        };
+    </script>
+</body>
+</html>

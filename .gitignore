@@ -1,0 +1,51 @@
+# Maven
+/target/
+
+# IDE
+/.idea/
+*.iml
+.project
+.classpath
+.settings/
+/.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+**/*.log
+
+# Env and local configs
+.env
+# .env.example should be committed (it's a template)
+
+# VS & IDE
+.vs/
+.idea/
+
+# Maven
+target/
+
+# Node modules
+node_modules/
+
+# Hardhat build artifacts and cache
+chain/artifacts/
+chain/cache/
+chain/typechain-types/
+
+# Storage and uploads
+storage/
+uploads/
+
+# Test files and generated data
+test*.pdf
+test*.docx
+*_test_info.json
+*_verification.json
+优化报告.txt
+report.md
+
+src/main/resources/application.yml
